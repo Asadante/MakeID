@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>ID Card Maker</title>
+<!-- Everything loads from this folder: the app works fully offline -->
+<script src="lib/qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Arial,sans-serif;background:#EEF0F5;color:#1A2038}
+header{background:#1B2A5C;color:#fff;padding:16px 28px;border-bottom:4px solid #0B7A4A}
+header h1{margin:0;font-size:19px}
+header p{margin:3px 0 0;font-size:13px;opacity:.8}
+main{display:grid;grid-template-columns:minmax(340px,470px) 1fr;gap:20px;max-width:1240px;margin:22px auto;padding:0 20px;align-items:start}
+.panel{background:#fff;border-radius:10px;padding:18px 20px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.sticky{position:sticky;top:16px}
+h2{margin:0 0 10px;font-size:13px;color:#1B2A5C;text-transform:uppercase;letter-spacing:.6px}
+h2.gap{margin-top:22px}
+h2 small{text-transform:none;letter-spacing:0;color:#5E6680;font-weight:400}
+.picks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pick{display:block;border:1px dashed #C5CBDA;border-radius:8px;padding:8px;text-align:center;font-size:12px;cursor:pointer}
+.pick.ok{border-style:solid;border-color:#0B7A4A}
+.pick input{display:none}
+.pick img{display:block;height:44px;max-width:100%;object-fit:contain;margin:6px auto 0}
+.pick img:not([src]){display:none}
+.f{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+.f label,.fld{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:#3A4260}
+.f .wide{grid-column:1/-1}
+.f input:not([type=checkbox]):not([type=range]),.f select{font:inherit;font-size:14px;padding:8px 10px;border:1px solid #CDD2DE;border-radius:6px;background:#fff;color:#1A2038;width:100%}
+.box{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;padding:12px;border:1px solid #E1E5EE;border-radius:8px;background:#FAFBFD}
+.f .chk{flex-direction:row;align-items:center;gap:8px;font-size:13px;align-self:end;padding-bottom:9px}
+.f input[type=range]{width:100%}
+.inline{display:flex;gap:8px;align-items:center}
+.hint{font-size:12px;color:#5E6680}
+.note{flex:1;margin:0;font-size:12px;color:#5E6680}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+button{font:inherit;font-size:14px;padding:10px 16px;border-radius:7px;border:0;cursor:pointer}
+button.small{padding:7px 12px;font-size:13px;white-space:nowrap}
+.primary{background:#1B2A5C;color:#fff}
+.ghost{background:#fff;color:#1B2A5C;border:1px solid #C5CBDA}
+#msg{min-height:18px;margin:10px 0 0;font-size:13px;color:#5E6680}
+.cards{display:flex;flex-wrap:wrap;gap:24px;justify-content:center}
+.cards figure{margin:0;text-align:center;font-size:12px;color:#5E6680}
+.cards canvas{display:block;width:300px;height:auto;margin-bottom:6px;border-radius:14px;box-shadow:0 2px 12px rgba(20,30,70,.18)}
+[hidden]{display:none!important}
+button:disabled,input:disabled,select:disabled{opacity:.55;cursor:default}
+.tabs{display:flex;gap:2px;margin:22px 0 16px;border-bottom:1px solid #E1E5EE}
+.tab{background:none;color:#5E6680;border-radius:0;padding:9px 14px;font-size:13px;font-weight:600;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab.on{color:#1B2A5C;border-bottom-color:#1B2A5C}
+.f h3{grid-column:1/-1;margin:8px 0 -2px;font-size:12px;color:#1B2A5C;text-transform:uppercase;letter-spacing:.5px}
+.f h3:first-child{margin-top:0}
+.steps{display:grid;gap:12px}
+.step{display:flex;gap:10px;font-size:13px;color:#3A4260}
+.step>b{flex:none;width:22px;height:22px;border-radius:50%;background:#1B2A5C;color:#fff;display:grid;place-items:center;font-size:12px}
+.step>div{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.blist{max-height:320px;overflow:auto;border:1px solid #E1E5EE;border-radius:8px}
+.brow{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:#fff;color:#1A2038;border-radius:0;border-bottom:1px solid #EEF0F5;padding:8px 10px;font-size:13px}
+.brow:hover{background:#F5F7FB}
+.brow.on{background:#E6E9F2}
+.brow .n{width:24px;flex:none;color:#5E6680;font-size:12px}
+.brow .who{flex:1;min-width:0}
+.brow .who small{display:block;color:#5E6680;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{font-size:11px;padding:2px 7px;border-radius:10px;white-space:nowrap}
+.tag.ok{background:#E3F3EB;color:#0B7A4A}
+.tag.warn{background:#FBEDEF;color:#9E1B32}
+.bbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px;padding:10px 12px;border-radius:8px;background:#E6E9F2;font-size:13px}
+.bbar span{flex:1 1 100%}
+@media (max-width:900px){main{grid-template-columns:1fr}.sticky{position:static}}
+</style>
+</head>
+<body>
+<header><h1>ID Card Maker</h1><p>Enter the card holder's details and download the front and back as high-resolution PNG files.</p></header>
+<main>
+<section class="panel">
+  <h2>Logos and signature <small>(remembered on this computer)</small></h2>
+  <div class="picks">
+    <label class="pick" id="pk-logo">Organisation logo<input type="file" accept="image/*" data-k="logo"><img alt=""></label>
+    <label class="pick" id="pk-emblem">Watermark emblem<input type="file" accept="image/*" data-k="emblem"><img alt=""></label>
+    <label class="pick" id="pk-sig">HR signature<input type="file" accept="image/*" data-k="sig"><img alt=""></label>
+  </div>
+
+  <nav class="tabs">
+    <button type="button" class="tab on" data-tab="holder">Card holder</button>
+    <button type="button" class="tab" data-tab="text">Card text</button>
+    <button type="button" class="tab" data-tab="batch">Batch</button>
+  </nav>
+
+  <div class="pane" id="tab-holder">
+  <div class="bbar" id="bBar" hidden><span id="bBarTxt"></span>
+    <button type="button" class="ghost small" id="bPrev">‹ Previous</button><button type="button" class="ghost small" id="bNext">Next ›</button><button type="button" class="ghost small" id="bBack">Back to list</button></div>
+  <div class="f">
+    <label>Card type<select id="category"><option value="officer">Officer</option><option value="staff">Staff</option></select></label>
+    <label><span data-lbl="cardNo">Card No.</span><input id="cardNo" placeholder="00000"></label>
+    <label class="wide">Name<input id="name" placeholder="Full name"></label>
+    <label>Position<input id="position" placeholder="Assistant Manager"></label>
+    <label>Department<input id="department" placeholder="Administration"></label>
+    <label><span data-lbl="cnic">CNIC</span><input id="cnic" inputmode="numeric" placeholder="00000-0000000-0"></label>
+    <label><span data-lbl="blood">Blood group</span><select id="blood"><option value="">–</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></label>
+    <label><span data-lbl="issueDate">Date of issue</span><input id="issueDate" type="date"></label>
+    <label><span data-lbl="validUpto">Valid upto</span><input id="validUpto" type="date"></label>
+
+    <div class="box">
+      <label class="wide">Profile picture<input id="photo" type="file" accept="image/*"></label>
+      <label class="chk"><input type="checkbox" id="bgOn" checked>Replace background</label>
+      <label>Background colour<select id="bgColor"></select></label>
+      <label class="wide">Zoom<input type="range" id="pZoom" min="70" max="150" value="100"></label>
+      <label>Left / right<input type="range" id="pX" min="-30" max="30" value="0"></label>
+      <label>Up / down<input type="range" id="pY" min="-30" max="30" value="0"></label>
+      <div class="wide inline"><p class="note" id="photoMsg"></p><button type="button" class="ghost small" id="pReset">Reset framing</button></div>
+    </div>
+
+    <div class="fld wide">QR code <span class="hint">Optional. If left empty, a QR code is generated from the card details.</span>
+      <div class="inline"><input id="qrFile" type="file" accept="image/*"><button type="button" class="ghost small" id="qrClear">Clear</button></div>
+    </div>
+    <label class="wide">Resolution<select id="dpi">
+      <option value="1200">1200 dpi – highest (2551 × 4044 px)</option>
+      <option value="600">600 dpi (1276 × 2022 px)</option>
+      <option value="300">300 dpi (638 × 1011 px)</option>
+    </select></label>
+  </div>
+  <div class="btns">
+    <button class="primary" id="go">Download PNG (front + back)</button>
+    <button class="ghost" id="next">New card</button>
+  </div>
+  </div>
+
+  <div class="pane" id="tab-text" hidden>
+    <p class="hint" style="margin:0 0 14px">Everything printed on the card apart from the card holder's details. Replace the [bracketed] placeholders with your organisation's details. Saved on this computer.</p>
+    <div class="f" id="textForm"></div>
+    <div class="btns"><button type="button" class="ghost" id="textReset">Reset to default wording</button></div>
+  </div>
+
+  <div class="pane" id="tab-batch" hidden>
+    <div class="steps">
+      <div class="step"><b>1</b><div>Download the Excel template, fill in one row per card and save it.
+        <button type="button" class="ghost small" id="xTemplate">Download Excel template</button></div></div>
+      <div class="step"><b>2</b><div>Import the filled sheet.<input type="file" id="xFile" accept=".xlsx,.xls,.csv"></div></div>
+      <div class="step"><b>3</b><div><span>Choose all the photos at once. Each is matched by the <i>Photo file</i> column, or by the card no. or name in its file name.</span>
+        <span class="inline"><input type="file" id="bPhotos" accept="image/*" multiple><span class="hint" id="bPhotoCount"></span></span></div></div>
+    </div>
+    <h2 class="gap">Cards <small id="bCount"></small></h2>
+    <div class="blist" id="bList"></div>
+    <p class="hint" style="margin:8px 0 0">Click a card to check or adjust it in the Card holder tab. Changes made there are kept in the batch.</p>
+    <div class="f" style="margin-top:14px">
+      <label class="chk"><input type="checkbox" id="bBgOn" checked>Replace photo background</label>
+      <label>Background colour<select id="bBgColor"></select></label>
+      <label class="wide">Resolution<select id="bDpi"></select></label>
+    </div>
+    <div class="btns">
+      <button class="primary" id="bGo">Download all cards (ZIP)</button>
+      <button class="ghost" id="xSave" hidden>Save batch as Excel</button>
+    </div>
+  </div>
+  <p id="msg"></p>
+</section>
+
+<section class="panel sticky">
+  <h2>Preview</h2>
+  <div class="cards">
+    <figure><canvas id="pvFront"></canvas>Front</figure>
+    <figure><canvas id="pvBack"></canvas>Back</figure>
+  </div>
+</section>
+</main>
+
+<script>
+/* ===== SETTINGS ===== */
+const CONFIG = {
+  text: {   // default wording; every line can be changed in the "Card text" tab (saved on this computer)
+    orgFull: '[Org Name]',
+    signatoryTitle: 'Director HR [Org Name]',
+    officer: 'Officer', staff: 'Staff',                 // band text for each card type
+    cardNo: 'Card No.', validUpto: 'Valid Upto', cnic: 'CNIC No.', blood: 'Blood Group', issueDate: 'Date of Issue',
+    returnIntro: 'If found, please return to',
+    return1: 'Director HR, [Org Name]', return2: '[Address]', return3: 'Tel: [Phone]',
+    backNote: 'This card is non-transferable and remains the property of [Org Name].', // '' to remove
+    qrPrefix: '[Org Name] ID CARD'
+  },
+  validYears: 1,                      // pre-fills "Valid upto" from the issue date
+  watermarkOpacity: 0.12,
+  watermarkWidth: 40,                 // mm; always centred on the card
+  watermarkOverPhoto: false,          // true = emblem also shows faintly over the photo
+  photoBackgrounds: [['Light blue (standard)', '#DCE6F2'], ['White', '#FFFFFF'], ['Light grey', '#E8EAEE']],
+  photoFaceHeight: 0.42,              // detected face height as a share of the photo frame
+  photoFaceCentre: 0.44,              // face centre, measured from the top of the frame
+  gold: '#B8955A', muted: '#5E6680', line: '#D9DDE6', ink: '#161D36', maroon: '#9E1B32',
+  themes: {   // the band text comes from CONFIG.text.officer / .staff
+    officer: { primary: '#1B2A5C', accent: '#0B7A4A', pos: '#0B7A4A', tint: '#E6E9F2' },
+    staff:   { primary: '#6B1A28', accent: '#B8955A', pos: '#8A6418', tint: '#F3E6E8' }
+  },
+  placeholders: { name: 'Name', position: 'Position', department: 'Department', cardNo: '00000',
+                  validUpto: 'DD-MM-YYYY', cnic: '00000-0000000-0', blood: 'XX', issueDate: 'DD-MM-YYYY' }
+};
+const TEXT_FORM = [   // layout of the "Card text" tab: headings, then [key, label, full width]
+  'Organisation', ['orgFull', 'Organisation name (top of both sides)', 1], ['signatoryTitle', 'Signatory title (under the signature)', 1],
+  'Card type band', ['officer', 'Officer cards'], ['staff', 'Staff cards'],
+  'Labels on the card', ['cardNo', 'Card No.'], ['validUpto', 'Valid upto'], ['cnic', 'CNIC'], ['blood', 'Blood group'], ['issueDate', 'Date of issue'],
+  'Back of the card', ['returnIntro', 'Intro line', 1], ['return1', 'Return line 1', 1], ['return2', 'Return line 2', 1], ['return3', 'Return line 3', 1],
+  ['backNote', 'Note at the bottom', 1],
+  'QR code', ['qrPrefix', 'Text at the start of the QR code', 1]
+];
+const FIELD_NAMES = { category: 'Card type', cardNo: 'Card No.', name: 'Name', position: 'Position', department: 'Department', cnic: 'CNIC',
+                      blood: 'Blood group', issueDate: 'Date of issue', validUpto: 'Valid upto', photo: 'Photo file' };
+const T = {...CONFIG.text};   // current wording
+const PT = 0.35278, PREVIEW_S = 12;
+const CARD = {w: 54, h: 85.6}, PHOTO = {x: 17.2, y: 21.5, w: 19.6, h: 24.4};
+const PHOTO_HINT = 'Any size or shape works: the photo is fitted to the 19.6 × 24.4 mm frame automatically.';
+const $ = id => document.getElementById(id);
+const art = {};                                              // logo, emblem, sig, qr (prepared canvases)
+const pic = {src: null, person: null, face: null, ready: Promise.resolve()};
+const batch = {rows: [], photos: new Map(), cur: -1, busy: false, stop: false};   // imported cards; cur = card open in the Card holder tab
+const msg = s => { $('msg').textContent = s; };
+const photoMsg = s => { $('photoMsg').textContent = s; };
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const loadImg = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+if (window.qrcode && qrcode.stringToBytesFuncs && qrcode.stringToBytesFuncs['UTF-8']) qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+CONFIG.photoBackgrounds.forEach(([n, c]) => $('bgColor').add(new Option(n, c)));
+photoMsg(PHOTO_HINT);
+
+/* ===== Saved logos (full resolution, kept in the browser on this computer) ===== */
+const store = (() => {
+  let dbp;
+  const db = () => dbp || (dbp = new Promise((res, rej) => {
+    const r = indexedDB.open('id-card-maker', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('art');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+  const run = (mode, fn) => db().then(d => new Promise((res, rej) => {
+    const t = d.transaction('art', mode), q = fn(t.objectStore('art'));
+    t.oncomplete = () => res(q.result); t.onerror = () => rej(t.error);
+  }));
+  return { get: k => run('readonly', s => s.get(k)).catch(() => null), set: (k, v) => run('readwrite', s => s.put(v, k)).catch(() => {}) };
+})();
+
+/* Trims white margins; for the signature also makes the paper transparent */
+function prepare(im, knockWhite, maxSide = 2400){
+  const c = mk(im.naturalWidth, im.naturalHeight), g = c.getContext('2d'); g.drawImage(im, 0, 0);
+  const id = g.getImageData(0, 0, c.width, c.height), d = id.data;
+  let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+  for (let py = 0; py < c.height; py++) for (let px = 0; px < c.width; px++){
+    const i = (py * c.width + px) * 4, ink = d[i] < 235 || d[i+1] < 235 || d[i+2] < 235;
+    if (knockWhite && !ink) d[i+3] = 0;
+    if (d[i+3] > 16 && ink){ if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py; }
+  }
+  if (knockWhite) g.putImageData(id, 0, 0);
+  if (x1 < 0){ x0 = 0; y0 = 0; x1 = c.width - 1; y1 = c.height - 1; }
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, k = Math.min(1, maxSide / Math.max(w, h));
+  const o = mk(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))), og = o.getContext('2d');
+  og.imageSmoothingQuality = 'high'; og.drawImage(c, x0, y0, w, h, 0, 0, o.width, o.height);
+  return o;
+}
+async function setArt(k, blob, persist){
+  try {
+    const url = URL.createObjectURL(blob);
+    art[k] = prepare(await loadImg(url), k === 'sig');
+    const pk = $('pk-' + k); pk.classList.add('ok'); pk.querySelector('img').src = url;
+    if (persist) store.set(k, blob);
+    draw();
+  } catch (e) { alert('Could not read that image.'); }
+}
+document.querySelectorAll('.pick input').forEach(inp => inp.onchange = () => { const f = inp.files[0]; if (f) setArt(inp.dataset.k, f, true); });
+['logo', 'emblem', 'sig'].forEach(async k => { const b = await store.get(k); if (b) setArt(k, b, false); });
+
+/* ===== Card text tab (saved on this computer) ===== */
+const lbl = k => T[k] || CONFIG.text[k];
+const fieldName = k => (k in CONFIG.text && T[k] && T[k] !== CONFIG.text[k]) ? T[k] : FIELD_NAMES[k];   // form/Excel name follows a renamed card label
+TEXT_FORM.forEach(it => {
+  const f = $('textForm');
+  if (typeof it === 'string'){ const h = document.createElement('h3'); h.textContent = it; f.append(h); return; }
+  const [k, name, wide] = it, l = document.createElement('label'), inp = document.createElement('input');
+  if (wide) l.className = 'wide';
+  inp.dataset.t = k; inp.placeholder = '(empty: not printed)';
+  l.append(name, inp); f.append(l);
+});
+function applyLabels(){   // sidebar labels and card type names follow the card text
+  document.querySelectorAll('[data-lbl]').forEach(s => { s.textContent = fieldName(s.dataset.lbl); });
+  [...$('category').options].forEach(o => { o.text = lbl(o.value); });
+  draw(); renderList();
+}
+const applyText = () => { document.querySelectorAll('[data-t]').forEach(i => { i.value = T[i.dataset.t]; }); applyLabels(); };
+let textTimer = 0;
+const saveText = () => { clearTimeout(textTimer); textTimer = setTimeout(() => store.set('text', {...T}), 300); };
+$('textForm').addEventListener('input', e => { const k = e.target.dataset.t; if (k){ T[k] = e.target.value; saveText(); applyLabels(); } });
+$('textReset').onclick = () => { if (!confirm('Put back the default wording for all card text?')) return; Object.assign(T, CONFIG.text); saveText(); applyText(); };
+store.get('text').then(v => { if (v) Object.keys(CONFIG.text).forEach(k => { if (typeof v[k] === 'string') T[k] = v[k]; }); applyText(); });
+
+/* ===== Profile picture: face framing + background replacement ===== */
+let aiPromise = null;
+const OPENED_AS_FILE = location.protocol === 'file:';   // browsers block the photo tools on pages opened by double-click
+const NO_AI_NOTE = OPENED_AS_FILE ? 'For face framing and background replacement, open the app with "Start ID Card Maker". The photo is centred and keeps its own background.'
+                                  : 'The photo tools could not be loaded. The photo is centred and keeps its own background.';
+function getAI(){   // MediaPipe face detector + person segmenter, from lib/mediapipe and models/ in this folder
+  if (!aiPromise) aiPromise = (async () => {
+    if (OPENED_AS_FILE) return null;
+    try {
+      const here = p => new URL(p, location.href).href;
+      const { FilesetResolver, ImageSegmenter, FaceDetector } = await import(here('lib/mediapipe/vision_bundle.mjs'));
+      const fs = await FilesetResolver.forVisionTasks(here('lib/mediapipe/wasm'));
+      const [seg, face] = await Promise.all([
+        ImageSegmenter.createFromOptions(fs, { baseOptions: { modelAssetPath: here('models/selfie_segmenter.tflite'), delegate: 'CPU' },
+          runningMode: 'IMAGE', outputConfidenceMasks: true, outputCategoryMask: false }),
+        FaceDetector.createFromOptions(fs, { baseOptions: { modelAssetPath: here('models/blaze_face_short_range.tflite'), delegate: 'CPU' },
+          runningMode: 'IMAGE', minDetectionConfidence: 0.5 })
+      ]);
+      return { seg, face };
+    } catch (e) { console.warn('Photo tools unavailable:', e); return null; }
+  })();
+  return aiPromise;
+}
+function cutOut(src, a, mw, mh){   // keeps the person, makes everything else transparent (soft edges)
+  const mc = mk(mw, mh), mg = mc.getContext('2d'), id = mg.createImageData(mw, mh);
+  for (let i = 0; i < a.length; i++){ const v = a[i]; id.data[i * 4 + 3] = Math.round(255 * (v <= .25 ? 0 : v >= .75 ? 1 : (v - .25) / .5)); }
+  mg.putImageData(id, 0, 0);
+  const p = mk(src.width, src.height), pg = p.getContext('2d');
+  pg.drawImage(src, 0, 0);
+  pg.globalCompositeOperation = 'destination-in'; pg.imageSmoothingQuality = 'high';
+  pg.drawImage(mc, 0, 0, src.width, src.height);
+  return p;
+}
+async function readPhoto(file){   // photo scaled down to at most 2400 px
+  const url = URL.createObjectURL(file);
+  try {
+    const im = await loadImg(url), k = Math.min(1, 2400 / Math.max(im.naturalWidth, im.naturalHeight));
+    const src = mk(Math.round(im.naturalWidth * k), Math.round(im.naturalHeight * k)), sg = src.getContext('2d');
+    sg.imageSmoothingQuality = 'high'; sg.drawImage(im, 0, 0, src.width, src.height);
+    return src;
+  } finally { URL.revokeObjectURL(url); }
+}
+async function analysePhoto(src){   // → {face, person, note}
+  const ai = await getAI(), out = {face: null, person: null, note: ''};
+  if (!ai){ out.note = NO_AI_NOTE; return out; }
+  try {
+    const best = (ai.face.detect(src).detections || []).map(d => d.boundingBox).sort((a, b) => b.width * b.height - a.width * a.height)[0];
+    if (best) out.face = {cx: best.originX + best.width / 2, cy: best.originY + best.height / 2, h: best.height};
+    const res = ai.seg.segment(src), masks = res.confidenceMasks || [];
+    if (masks.length){
+      const mask = masks[masks.length - 1], mw = mask.width, mh = mask.height;
+      let a = mask.getAsFloat32Array().slice();
+      const avg = (x0, x1, y0, y1) => { let s = 0, n = 0;
+        for (let y = Math.floor(y0 * mh); y < y1 * mh; y += 2) for (let x = Math.floor(x0 * mw); x < x1 * mw; x += 2){ s += a[y * mw + x]; n++; }
+        return s / Math.max(1, n); };
+      if (avg(.4, .6, .45, .85) < (avg(0, .12, 0, .12) + avg(.88, 1, 0, .12)) / 2) a = a.map(v => 1 - v);   // make 1 = person
+      out.person = cutOut(src, a, mw, mh);
+    }
+    try { res.close(); } catch (e) {}
+    out.note = (out.face ? 'Face found and framed. ' : 'No face found, so the photo is centred. ') + (out.person ? 'Background replaced.' : '');
+  } catch (e) {
+    console.warn(e); out.note = 'This photo could not be processed automatically. It is centred and keeps its own background.';
+  }
+  return out;
+}
+async function loadPhoto(file, keepFraming){
+  let src;
+  try { src = await readPhoto(file); } catch (e) { alert('Could not read that photo.'); return; }
+  Object.assign(pic, {src, person: null, face: null});
+  if (!keepFraming) resetFraming();
+  draw();
+  photoMsg('Finding the face and replacing the background…');
+  const r = await analysePhoto(src);
+  if (pic.src !== src) return;   // a newer photo was chosen meanwhile
+  pic.face = r.face; pic.person = r.person; photoMsg(r.note);
+  draw();
+}
+function resetFraming(){ $('pZoom').value = 100; $('pX').value = 0; $('pY').value = 0; }
+const frame = () => ({zoom: +$('pZoom').value, x: +$('pX').value, y: +$('pY').value});
+const photoBg = () => ({on: $('bgOn').checked, color: $('bgColor').value});
+function cropRect(p, f, cut){   // crop of the source photo (pixels) matching the 19.6 × 24.4 mm frame
+  const s = p.src, W = s.width, H = s.height, A = PHOTO.w / PHOTO.h;
+  const zoom = f.zoom / 100, dx = f.x / 100, dy = f.y / 100;
+  let ch, cx, cy;
+  if (p.face){
+    ch = p.face.h / CONFIG.photoFaceHeight;
+    cx = p.face.cx;
+    cy = p.face.cy + ch * (0.5 - CONFIG.photoFaceCentre);
+  } else {
+    ch = Math.min(H, W / A); cx = W / 2; cy = ch / 2 + (H - ch) * 0.3;
+  }
+  ch /= zoom;
+  let cw = ch * A;
+  cx -= dx * cw; cy -= dy * ch;
+  if (!cut){   // original background: stay inside the photo
+    const k = Math.min(1, W / cw, H / ch); cw *= k; ch *= k;
+    return {x: clamp(cx - cw / 2, 0, W - cw), y: clamp(cy - ch / 2, 0, H - ch), w: cw, h: ch};
+  }
+  return {x: cx - cw / 2, y: Math.min(cy - ch / 2, H - ch), w: cw, h: ch};   // never leave a gap below the shoulders
+}
+$('photo').onchange = () => {
+  const f = $('photo').files[0]; if (!f) return;
+  if (batch.rows[batch.cur]){ batch.rows[batch.cur].file = f; updateRowItem(batch.cur); }   // editing a batch card
+  pic.ready = loadPhoto(f);
+};
+$('pReset').onclick = () => { resetFraming(); draw(); };
+
+/* ===== Uploaded QR code ===== */
+$('qrFile').onchange = async () => {
+  const f = $('qrFile').files[0]; if (!f) return;
+  try { art.qr = prepare(await loadImg(URL.createObjectURL(f)), false, 4000); draw(); } catch (e) { alert('Could not read that QR image.'); }
+  if (batch.rows[batch.cur]) batch.rows[batch.cur].qr = art.qr;
+};
+$('qrClear').onclick = () => { $('qrFile').value = ''; delete art.qr; if (batch.rows[batch.cur]) batch.rows[batch.cur].qr = null; draw(); };
+
+/* ===== Drawing kit (positions in mm) ===== */
+function makeCard(S){
+  const c = mk(Math.round(CARD.w * S), Math.round(CARD.h * S)), g = c.getContext('2d'), m = v => v * S;
+  g.imageSmoothingQuality = 'high';
+  const K = {
+    c, g, S, m,
+    rect(x, y, w, h, col){ g.fillStyle = col; g.fillRect(m(x), m(y), m(w), m(h)); },
+    frame(x, y, w, h, t, col){ K.rect(x, y, w, t, col); K.rect(x, y + h - t, w, t, col); K.rect(x, y, t, h, col); K.rect(x + w - t, y, t, h, col); },
+    image(src, x, y, w, h, alpha = 1){ g.save(); g.globalAlpha = alpha; g.drawImage(src, m(x), m(y), m(w), m(h)); g.restore(); },
+    lay(s, o){
+      g.font = `${o.i ? 'italic ' : ''}${o.w || 400} ${m(o.pt * PT)}px "Segoe UI", Arial, sans-serif`;
+      const str = o.caps ? String(s).toUpperCase() : String(s), sp = m((o.sp || 0) * PT);
+      const chars = [...str], widths = sp ? chars.map(ch => g.measureText(ch).width) : [];
+      const total = sp ? widths.reduce((a, b) => a + b, 0) + sp * Math.max(0, chars.length - 1) : g.measureText(str).width;
+      if (o.max && total > m(o.max) && o.pt > 2) return K.lay(s, {...o, pt: Math.max(2, o.pt * m(o.max) / total - .05)});   // shrink long text to fit o.max mm
+      return {str, chars, widths, sp, total, font: g.font, color: o.color || CONFIG.ink};
+    },
+    put(L, x, y, align = 'center'){
+      g.font = L.font; g.fillStyle = L.color; g.textBaseline = 'middle'; g.textAlign = 'left';
+      let cx = m(x) - (align === 'left' ? 0 : align === 'right' ? L.total : L.total / 2);
+      if (!L.sp){ g.fillText(L.str, cx, m(y)); return; }
+      L.chars.forEach((ch, i) => { g.fillText(ch, cx, m(y)); cx += L.widths[i] + L.sp; });
+    },
+    text(s, x, y, o, align){ K.put(K.lay(s, o), x, y, align); },
+    pill(s, x, y, o, align = 'center'){
+      const L = K.lay(s, o), pad = m(o.pad ?? 1.2), h = m(o.pt * PT * 1.35), w = L.total + pad * 2;
+      const left = align === 'right' ? m(x) - w : m(x) - w / 2;
+      g.fillStyle = o.bg; g.fillRect(left, m(y) - h / 2, w, h);
+      K.put(L, (left + w / 2) / S, y, 'center');
+    }
+  };
+  K.rect(0, 0, CARD.w, CARD.h, '#FFFFFF');
+  return K;
+}
+function wrapLines(K, s, o, maxW){
+  const lines = []; let cur = '';
+  for (const wd of String(s).split(/\s+/).filter(Boolean)){
+    const t = cur ? cur + ' ' + wd : wd;
+    if (cur && K.lay(t, o).total > K.m(maxW)){ lines.push(cur); cur = wd; } else cur = t;
+  }
+  if (cur) lines.push(cur);
+  return lines.length ? lines : [''];
+}
+function fit(K, s, o, maxW, maxLines, minPt, force){   // shrinks text until it fits in maxLines
+  for (let pt = o.pt; pt >= minPt - 1e-6; pt -= .25){
+    const oo = {...o, pt}, lines = wrapLines(K, s, oo, maxW);
+    if (lines.length <= maxLines && lines.every(l => K.lay(l, oo).total <= K.m(maxW) + 1)) return {lines, o: oo};
+  }
+  if (!force) return null;
+  const oo = {...o, pt: minPt};
+  return {lines: wrapLines(K, s, oo, maxW).slice(0, maxLines), o: oo};
+}
+function fitW(src, h, maxW){ let w = h * src.width / src.height; if (w > maxW){ w = maxW; h = w * src.height / src.width; } return [w, h]; }
+function logo(K, top){
+  if (!art.logo){ K.text('Choose the organisation logo', 27, top + 3.5, {pt: 5, i: 1, color: CONFIG.muted}); return; }
+  const [w, h] = fitW(art.logo, 7, 40); K.image(art.logo, CARD.w / 2 - w / 2, top + (7 - h) / 2, w, h);
+}
+function watermark(K){   // exact centre of the card, horizontally and vertically
+  const s = art.emblem; if (!s) return;
+  let w = CONFIG.watermarkWidth, h = w * s.height / s.width;
+  if (h > 60){ h = 60; w = h * s.width / s.height; }
+  K.image(s, CARD.w / 2 - w / 2, CARD.h / 2 - h / 2, w, h, CONFIG.watermarkOpacity);
+}
+function drawPhoto(K, d){
+  const {g, m} = K, {x, y, w, h} = PHOTO, p = d.photo;
+  K.rect(x, y, w, h, d.bg.color);
+  g.save(); g.beginPath(); g.rect(m(x), m(y), m(w), m(h)); g.clip();
+  if (p.src){
+    const cut = !!p.person && d.bg.on, img = cut ? p.person : p.src, r = cropRect(p, d.frame, cut);
+    const x0 = Math.max(0, r.x), y0 = Math.max(0, r.y), x1 = Math.min(img.width, r.x + r.w), y1 = Math.min(img.height, r.y + r.h), k = m(w) / r.w;
+    if (x1 > x0 && y1 > y0) g.drawImage(img, x0, y0, x1 - x0, y1 - y0, m(x) + (x0 - r.x) * k, m(y) + (y0 - r.y) * k, (x1 - x0) * k, (y1 - y0) * k);
+  } else {
+    g.fillStyle = '#B7BFD3';
+    g.beginPath(); g.arc(m(x + w / 2), m(y + h * .39), m(w * .215), 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(m(x + w / 2), m(y + h), m(w * .43), m(h * .33), 0, Math.PI, 2 * Math.PI); g.fill();
+  }
+  if (CONFIG.watermarkOverPhoto) watermark(K);
+  g.restore();
+  K.frame(x - .6, y - .6, w + 1.2, h + 1.2, .265, CONFIG.gold);
+}
+function qr(K, x, y, size, text, img){
+  const {g, m} = K;
+  K.rect(x, y, size, size, '#FFFFFF');
+  if (img){   // uploaded QR: white border trimmed, fitted with a quiet zone, kept sharp
+    const q = .9, box = size - 2 * q, s = img, k = Math.min(box / s.width, box / s.height), w = s.width * k, h = s.height * k;
+    g.save(); g.imageSmoothingEnabled = s.width > m(w); g.imageSmoothingQuality = 'high';
+    g.drawImage(s, m(x + (size - w) / 2), m(y + (size - h) / 2), m(w), m(h)); g.restore(); return;
+  }
+  if (!window.qrcode){
+    g.save(); g.strokeStyle = '#9AA3B8'; g.lineWidth = m(.25); g.setLineDash([m(1), m(.7)]);
+    g.strokeRect(m(x + .2), m(y + .2), m(size - .4), m(size - .4)); g.restore();
+    K.text('QR CODE', x + size / 2, y + size / 2, {pt: 6, w: 700, color: '#6B7590'}); return;
+  }
+  const qc = qrcode(0, 'M'); qc.addData(text); qc.make();
+  const n = qc.getModuleCount(), px = Math.max(1, Math.floor(m(size) / (n + 2)));
+  const ox = Math.round(m(x) + (m(size) - px * n) / 2), oy = Math.round(m(y) + (m(size) - px * n) / 2);
+  g.fillStyle = '#141B33';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qc.isDark(r, c)) g.fillRect(ox + c * px, oy + r * px, px, px);
+}
+function footer(K, t){ K.rect(0, 82.6, CARD.w, 3, t.primary); K.rect(0, 82.6, CARD.w, .53, t.accent); }
+const blood = v => v.replace('-', '\u2212');
+
+/* ===== Front ===== */
+function idBlock(K, d, t){
+  const P = CONFIG.placeholders, W = 47;
+  const posS = d.position || P.position, depS = d.department || P.department, nameS = d.name || P.name;
+  const pos = fit(K, posS, {pt: 6.5, w: 600, color: t.pos}, W, 1, 5.2) || fit(K, posS, {pt: 5.6, w: 600, color: t.pos}, W, 2, 4.5, true);
+  const dep = fit(K, depS, {pt: 5.5, w: 700, caps: 1, sp: .8, color: t.primary}, W - 2.4, 1, 4, true);
+  const lh = (f, k) => f.o.pt * PT * k;
+  let name, total;
+  for (let maxPt = 9; ; maxPt -= .5){
+    name = fit(K, nameS, {pt: maxPt, w: 700, caps: 1, sp: .2, color: t.primary}, W, 2, 5.5, true);
+    total = name.lines.length * lh(name, 1.17) + .53 + pos.lines.length * lh(pos, 1.3) + .88 + lh(dep, 1.45);
+    if (total <= 15.2 || maxPt <= 6) break;
+  }
+  let y = 47.4 + (15.5 - total) / 2;
+  for (const l of name.lines){ y += lh(name, 1.17) / 2; K.text(l, 27, y, name.o); y += lh(name, 1.17) / 2; }
+  y += .53;
+  for (const l of pos.lines){ y += lh(pos, 1.3) / 2; K.text(l, 27, y, pos.o); y += lh(pos, 1.3) / 2; }
+  y += .88;
+  K.pill(dep.lines[0], 27, y + lh(dep, 1.45) / 2, {...dep.o, bg: t.tint});
+}
+function drawFront(d, S){
+  const K = makeCard(S), t = d.theme, P = CONFIG.placeholders, G = CONFIG.gold;
+  watermark(K);
+  logo(K, 1.9);
+  K.text(T.orgFull, 27, 10.95, {pt: 5.5, w: 700, color: t.primary, max: 50});
+  K.rect(0, 13.74, CARD.w, .265, G);
+  K.rect(0, 14, CARD.w, 5.2, t.primary);
+  K.rect(0, 18.41, CARD.w, .79, t.accent);
+  K.text(t.label, 27, 16.2, {pt: 7, w: 700, caps: 1, sp: 3, color: '#FFFFFF', max: 50});
+  drawPhoto(K, d);
+  idBlock(K, d, t);
+  K.frame(3.5, 63.6, 47, 7.4, .176, CONFIG.line);
+  K.rect(26.87, 63.6, .265, 7.4, G);
+  [[15.25, T.cardNo, d.cardNo || P.cardNo, t.primary], [38.75, T.validUpto, d.validUpto || P.validUpto, CONFIG.maroon]].forEach(([cx, l, v, col]) => {
+    K.text(l, cx, 65.7, {pt: 4.5, caps: 1, sp: .5, color: CONFIG.muted, max: 21});
+    K.text(v, cx, 68.45, {pt: 7, w: 700, color: col, max: 21});
+  });
+  if (art.sig){ const [w, h] = fitW(art.sig, 5.5, 28); K.image(art.sig, 27 - w / 2, 77.2 - h, w, h); }
+  K.text(T.signatoryTitle, 27, 78.45, {pt: 5, w: 700, caps: 1, sp: .4, color: t.primary, max: 50});
+  footer(K, t);
+  return K.c;
+}
+
+/* ===== Back ===== */
+function drawBack(d, S){
+  const K = makeCard(S), t = d.theme, P = CONFIG.placeholders, M = CONFIG.muted;
+  watermark(K);
+  logo(K, .9);
+  K.text(T.orgFull, 27, 9.94, {pt: 5.5, w: 700, color: t.primary, max: 50});
+  K.rect(0, 11.74, CARD.w, .265, CONFIG.gold);
+  K.rect(0, 12, CARD.w, 3, t.primary);
+  K.rect(0, 14.21, CARD.w, .79, t.accent);
+  const y0 = 16.53;
+  for (let i = 0; i <= 3; i++) K.rect(3.5, y0 + i * 5.5 - .088, 47, .176, CONFIG.line);
+  [[T.cnic, d.cnic || P.cnic], [T.blood, d.blood ? blood(d.blood) : P.blood], [T.issueDate, d.issueDate || P.issueDate]].forEach(([l, v], i) => {
+    const cy = y0 + i * 5.5 + 2.75;
+    K.text(l, 3.5, cy, {pt: 4.5, caps: 1, sp: .5, color: M, max: 21}, 'left');
+    if (i === 1) K.pill(v, 50.5, cy, {pt: 6.5, w: 700, color: '#FFFFFF', bg: CONFIG.maroon, pad: .9}, 'right');
+    else K.text(v, 50.5, cy, {pt: 7, w: 700, color: t.primary, max: 25}, 'right');
+  });
+  const qrText = [T.qrPrefix, d.cardNo || P.cardNo, d.name || P.name, d.position || P.position, `Valid upto ${d.validUpto || P.validUpto}`];
+  qr(K, 18.2, 38.12, 17.6, qrText.filter(Boolean).join(' | '), d.qrImg);
+  K.text(T.returnIntro, 27, 65.65, {pt: 5, i: 1, color: M, max: 47});
+  K.text(T.return1, 27, 68.32, {pt: 6, w: 700, color: t.primary, max: 47});
+  K.text(T.return2, 27, 70.75, {pt: 5.5, color: CONFIG.ink, max: 47});
+  K.text(T.return3, 27, 73.08, {pt: 5.5, color: CONFIG.ink, max: 47});
+  if (T.backNote){
+    const o = {pt: 4.5, i: 1, color: M}, ls = wrapLines(K, T.backNote, o, 44), h = 4.5 * PT * 1.35;
+    ls.forEach((l, i) => K.text(l, 27, 78.1 + (i - (ls.length - 1) / 2) * h, o));
+  }
+  footer(K, t);
+  return K.c;
+}
+
+/* ===== Form ===== */
+const fmtDate = v => v ? v.split('-').reverse().join('-') : '';   // YYYY-MM-DD → DD-MM-YYYY
+const FIELDS = ['category', 'cardNo', 'name', 'position', 'department', 'cnic', 'blood', 'issueDate', 'validUpto'];
+const formRow = () => Object.fromEntries(FIELDS.map(k => [k, $(k).value]));   // the Card holder tab as one batch row
+function cardData(r){   // a row (form or Excel) → what is printed
+  return {
+    theme: {...CONFIG.themes[r.category], label: T[r.category]},
+    name: r.name.trim(), position: r.position.trim(), department: r.department.trim(),
+    cardNo: r.cardNo.trim(),
+    cnic: r.cnic.trim(), blood: r.blood,
+    issueDate: fmtDate(r.issueDate), validUpto: fmtDate(r.validUpto)
+  };
+}
+const data = () => ({...cardData(formRow()), photo: pic, frame: frame(), bg: photoBg(), qrImg: art.qr});
+const missingFields = (d, hasPhoto) => [['name', d.name], ['cardNo', d.cardNo], ['position', d.position], ['department', d.department], ['cnic', d.cnic],
+  ['blood', d.blood], ['issueDate', d.issueDate], ['validUpto', d.validUpto]].filter(f => !f[1]).map(f => fieldName(f[0])).concat(hasPhoto ? [] : ['Profile picture']);
+const cnicFmt = v => v.length > 12 ? `${v.slice(0, 5)}-${v.slice(5, 12)}-${v.slice(12)}` : v.length > 5 ? `${v.slice(0, 5)}-${v.slice(5)}` : v;
+$('cnic').addEventListener('input', () => {
+  if (/[A-Za-z]/.test($('cnic').value)) return;   // not a CNIC (label renamed in Card text): keep as typed
+  $('cnic').value = cnicFmt($('cnic').value.replace(/\D/g, '').slice(0, 13));
+});
+const plusYears = v => {   // YYYY-MM-DD + validYears
+  const d = new Date(v + 'T00:00'); d.setFullYear(d.getFullYear() + CONFIG.validYears);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+$('issueDate').addEventListener('change', () => {
+  if (!$('issueDate').value || $('validUpto').value) return;
+  $('validUpto').value = plusYears($('issueDate').value);
+  draw();
+});
+document.querySelectorAll('#tab-holder .f input:not([type=file]), #tab-holder .f select').forEach(el => el.addEventListener('input', draw));
+
+let raf = 0;
+function draw(){
+  syncRow();
+  cancelAnimationFrame(raf);
+  raf = requestAnimationFrame(() => {
+    const d = data();
+    paint($('pvFront'), drawFront(d, PREVIEW_S));
+    paint($('pvBack'), drawBack(d, PREVIEW_S));
+  });
+}
+function paint(target, src){ target.width = src.width; target.height = src.height; target.getContext('2d').drawImage(src, 0, 0); }
+
+/* ===== PNG output ===== */
+const CRC = (() => { const tb = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; tb[n] = c >>> 0; } return tb; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+async function pngWithDpi(canvas, dpi){   // stores the DPI so the image prints at real card size
+  const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  if (String.fromCharCode(...buf.subarray(0, Math.min(buf.length, 256))).includes('pHYs')) return blob;
+  const ppm = Math.round(dpi / 0.0254), chunk = new Uint8Array(21), dv = new DataView(chunk.buffer);
+  dv.setUint32(0, 9); chunk.set([112, 72, 89, 115], 4); dv.setUint32(8, ppm); dv.setUint32(12, ppm); chunk[16] = 1;
+  dv.setUint32(17, crc32(chunk.subarray(4, 17)));
+  const out = new Uint8Array(buf.length + 21);
+  out.set(buf.subarray(0, 33)); out.set(chunk, 33); out.set(buf.subarray(33), 54);
+  return new Blob([out], {type: 'image/png'});
+}
+function save(blob, name){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+const baseName = d => [d.cardNo || 'ID', d.name || 'card'].join(' ').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
+$('go').onclick = async () => {
+  if (!art.logo || !art.emblem) return alert('Choose the organisation logo and the watermark emblem first.');
+  await pic.ready;
+  const d = data();
+  const missing = missingFields(d, !!pic.src).concat(art.sig ? [] : ['HR signature']);
+  if (missing.length && !confirm('Still empty: ' + missing.join(', ') + '.\nDownload anyway?')) return;
+  const dpi = +$('dpi').value, S = dpi / 25.4;
+  const base = baseName(d);
+  msg(`Drawing at ${dpi} dpi…`);
+  await new Promise(r => setTimeout(r, 30));
+  save(await pngWithDpi(drawFront(d, S), dpi), base + '_Front.png');
+  await new Promise(r => setTimeout(r, 400));
+  save(await pngWithDpi(drawBack(d, S), dpi), base + '_Back.png');
+  msg(`Saved ${base}_Front.png and ${base}_Back.png (${dpi} dpi)`);
+};
+$('next').onclick = () => {
+  leaveRow();
+  ['name', 'position', 'department', 'cnic', 'cardNo', 'photo', 'qrFile'].forEach(id => { $(id).value = ''; });
+  $('blood').value = ''; delete art.qr;
+  Object.assign(pic, {src: null, person: null, face: null, ready: Promise.resolve()});
+  resetFraming(); photoMsg(PHOTO_HINT); msg(''); draw(); $('name').focus();
+};
+
+/* ===== Tabs ===== */
+function tab(name){
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+  document.querySelectorAll('.pane').forEach(p => { p.hidden = p.id !== 'tab-' + name; });
+}
+document.querySelectorAll('.tab').forEach(b => { b.onclick = () => tab(b.dataset.tab); });
+[['bgOn', 'bBgOn'], ['bgColor', 'bBgColor'], ['dpi', 'bDpi']].forEach(([a, b]) => {   // same settings shown in the Batch tab
+  const A = $(a), B = $(b), p = A.type === 'checkbox' ? 'checked' : 'value';
+  if (A.tagName === 'SELECT') [...A.options].forEach(o => B.add(new Option(o.text, o.value)));
+  B[p] = A[p];
+  A.addEventListener('input', () => { B[p] = A[p]; });
+  B.addEventListener('input', () => { A[p] = B[p]; draw(); });
+});
+
+/* ===== Batch: Excel template, import, all cards in one ZIP ===== */
+const norm = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const fileKey = s => String(s ?? '').split(/[\\/]/).pop().toLowerCase().replace(/[\s_-]+/g, ' ').trim();
+const noExt = s => s.replace(/\.[a-z0-9]{2,5}$/i, '');
+const BLOODS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+const COLS = ['category', 'cardNo', 'name', 'position', 'department', 'cnic', 'blood', 'issueDate', 'validUpto', 'photo'];
+const ALIASES = { category: ['type', 'category'], cardNo: ['cardnumber'], name: ['fullname'], position: ['designation'], department: ['dept'], cnic: ['cnicno'],
+                  blood: ['blood'], issueDate: ['issuedate', 'issued'], validUpto: ['validtill', 'validuntil', 'expiry', 'expirydate'], photo: ['photo', 'picture', 'image'] };
+const colOf = h => { const n = norm(h); return n ? COLS.find(k => [fieldName(k), FIELD_NAMES[k], CONFIG.text[k], T[k], ...ALIASES[k]].some(a => a && norm(a) === n)) : undefined; };
+
+let xlsxP = null;
+function getXLSX(){   // Excel library from lib/, loaded on first use
+  return xlsxP || (xlsxP = (async () => {
+    if (!window.XLSX) await new Promise(res => { const s = document.createElement('script'); s.src = 'lib/xlsx.full.min.js'; s.onload = s.onerror = res; document.head.append(s); });
+    if (!window.XLSX){ xlsxP = null; throw new Error('Excel library unavailable'); }
+    return window.XLSX;
+  })());
+}
+const noXLSX = () => alert('The Excel tools are missing: lib/xlsx.full.min.js was not found next to this file. Download the full app ZIP from the Releases page.');
+
+async function exportSheet(rows){   // [] = blank template
+  let X; try { X = await getXLSX(); } catch (e) { return noXLSX(); }
+  const val = (r, k) => k === 'category' ? lbl(r.category) : k === 'issueDate' || k === 'validUpto' ? fmtDate(r[k]) : k === 'photo' ? (r.file ? r.file.name : r.photo) : r[k];
+  const n = Math.max(300, rows.length + 100), ws = X.utils.aoa_to_sheet([COLS.map(fieldName)]);
+  for (let i = 1; i <= n; i++) COLS.forEach((k, c) => {   // text cells, so leading zeros and dates stay as typed
+    ws[X.utils.encode_cell({r: i, c})] = {t: 's', v: rows[i - 1] ? String(val(rows[i - 1], k) ?? '') : '', z: '@'};
+  });
+  ws['!ref'] = X.utils.encode_range({s: {r: 0, c: 0}, e: {r: n, c: COLS.length - 1}});
+  ws['!cols'] = COLS.map(k => ({wch: {name: 26, position: 22, department: 18, cnic: 18, photo: 22}[k] || 14}));
+  const help = X.utils.aoa_to_sheet([
+    ['How to fill in the Cards sheet'], [''],
+    ['• One row per card. Keep the heading row as it is; empty rows are skipped.'],
+    [`• ${fieldName('category')}: ${lbl('officer')} or ${lbl('staff')}.`],
+    [`• Dates: DD-MM-YYYY, for example 02-12-2026. If "${fieldName('validUpto')}" is empty, it is set to ${CONFIG.validYears} year(s) after the date of issue.`],
+    [`• ${fieldName('blood')}: ${BLOODS.join(', ')}.`],
+    [`• ${fieldName('photo')}: the file name of the person's photo, e.g. ali-khan.jpg. If empty, a photo whose file name is the card no. (e.g. 00042.jpg) or the person's name is used.`],
+    ['• The cells are formatted as text, so card numbers keep their leading zeros.'], [''],
+    ['Then, in the ID Card Maker: open the Batch tab, import this file, choose all the photos at once, and download all cards as one ZIP file.']
+  ]);
+  help['!cols'] = [{wch: 120}];
+  const wb = X.utils.book_new();
+  X.utils.book_append_sheet(wb, ws, 'Cards'); X.utils.book_append_sheet(wb, help, 'Instructions');
+  X.writeFile(wb, rows.length ? 'ID_Card_Batch.xlsx' : 'ID_Card_Batch_Template.xlsx', {bookSST: true});
+}
+
+function isoDate(x){   // Excel date, DD-MM-YYYY, YYYY-MM-DD or 2-Dec-2026 → YYYY-MM-DD (null if not a date)
+  let y, mo, d, m;
+  if (typeof x === 'number'){ const t = new Date(Math.round((x - 25569) * 864e5)); y = t.getUTCFullYear(); mo = t.getUTCMonth() + 1; d = t.getUTCDate(); }
+  else if ((m = x.match(/^(\d{4})[-\/. ](\d{1,2})[-\/. ](\d{1,2})(?:[ T].*)?$/))) [y, mo, d] = [+m[1], +m[2], +m[3]];
+  else if ((m = x.match(/^(\d{1,2})[-\/. ]+([a-z]{3,}|\d{1,2})[-\/., ]+(\d{4}|\d{2})(?:\s.*)?$/i))){
+    d = +m[1]; y = +m[3] < 100 ? 2000 + +m[3] : +m[3];
+    mo = /\d/.test(m[2]) ? +m[2] : 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(m[2].slice(0, 3).toLowerCase()) / 3 + 1;
+  } else return null;
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  return Number.isInteger(mo) && y > 1900 && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d ? `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}` : null;
+}
+function toRow(cells, map){   // one spreadsheet row → batch row
+  const v = {}, notes = [], s = x => String(x ?? '').trim();
+  map.forEach((k, i) => { if (k && !s(v[k])) v[k] = cells[i]; });
+  const cat = norm(v.category), keys = Object.keys(CONFIG.themes);
+  let category = keys.find(k => norm(k) === cat || norm(lbl(k)) === cat);
+  if (!category){ category = keys[0]; if (cat) notes.push(`${fieldName('category')} "${s(v.category)}" not recognised, ${lbl(category)} used`); }
+  let blood = s(v.blood).toUpperCase().replace(/\s+/g, '').replace(/[‐-―−]/g, '-').replace(/\(?(POS(ITIVE)?|\+VE)\)?$/, '+').replace(/\(?(NEG(ATIVE)?|-VE)\)?$/, '-');
+  if (blood && !BLOODS.includes(blood)){ notes.push(`${fieldName('blood')} "${s(v.blood)}" not recognised`); blood = ''; }
+  const date = k => {
+    const raw = typeof v[k] === 'number' ? v[k] : s(v[k]); if (raw === '') return '';
+    const r = isoDate(raw); if (!r) notes.push(`${fieldName(k)} "${s(v[k])}" not understood (use DD-MM-YYYY)`); return r || '';
+  };
+  const issueDate = date('issueDate'); let validUpto = date('validUpto');
+  if (!validUpto && issueDate && !s(v.validUpto)) validUpto = plusYears(issueDate);
+  let cnic = s(v.cnic); const dg = cnic.replace(/\D/g, '');
+  if (!/[A-Za-z]/.test(cnic) && dg.length === 13) cnic = cnicFmt(dg);
+  return {category, cardNo: s(v.cardNo), name: s(v.name), position: s(v.position), department: s(v.department), cnic, blood, issueDate, validUpto,
+          photo: s(v.photo), file: null, qr: null, frame: {zoom: 100, x: 0, y: 0}, notes};
+}
+async function importSheet(file){
+  let X; try { X = await getXLSX(); } catch (e) { return noXLSX(); }
+  let grid;
+  try {
+    const wb = X.read(new Uint8Array(await file.arrayBuffer()), {type: 'array', raw: true});
+    grid = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames.find(n => norm(n) === 'cards') || wb.SheetNames[0]], {header: 1, raw: true, defval: '', blankrows: false});
+  } catch (e) { console.warn(e); return alert('Could not read that file. Please choose the filled Excel template (.xlsx).'); }
+  const hi = grid.findIndex(r => r.filter(colOf).length >= 2);   // the heading row
+  if (hi < 0) return alert('No card columns were found in that sheet. Please use the Excel template from the Batch tab.');
+  const map = grid[hi].map(colOf);
+  const rows = grid.slice(hi + 1).filter(r => r.some(v => String(v).trim())).map(r => toRow(r, map));
+  if (!rows.length) return alert('The sheet has no cards in it yet.');
+  leaveRow(); batch.rows = rows; renderList();
+  msg(`Imported ${rows.length} card${rows.length === 1 ? '' : 's'} from ${file.name}.`);
+}
+
+function rowFile(r){   // photo for a row: chosen in the editor, the Photo file column, or a file named after the card no. or name
+  if (r.file) return r.file;
+  const get = k => k ? batch.photos.get(k) : null, k = fileKey(r.photo);
+  return get(k) || get(noExt(k)) || get(fileKey(r.cardNo)) || get(fileKey(r.name)) || null;
+}
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+function fillRowItem(b, r, i){
+  const d = cardData(r), miss = missingFields(d, true), f = rowFile(r), who = el('span', 'who', d.name || '(no name)');
+  who.append(el('small', '', [d.cardNo, lbl(r.category), d.position].filter(Boolean).join(' · ')));
+  b.replaceChildren(el('span', 'n', i + 1), who, el('span', 'tag ' + (f ? 'ok' : 'warn'), f ? 'Photo ✓' : 'No photo'));
+  if (miss.length || r.notes.length) b.append(el('span', 'tag warn', miss.length ? `${miss.length} empty` : 'Check'));
+  b.title = [miss.length ? 'Empty: ' + miss.join(', ') : '', ...r.notes, f ? 'Photo: ' + f.name : 'No photo matched'].filter(Boolean).join('\n');
+  b.classList.toggle('on', i === batch.cur);
+}
+function renderList(){
+  const L = $('bList'), n = batch.rows.length;
+  $('bCount').textContent = n ? `(${n})` : ''; $('xSave').hidden = !n;
+  if (!n){ const p = el('p', 'hint', 'No sheet imported yet.'); p.style.cssText = 'margin:0;padding:12px'; L.replaceChildren(p); return; }
+  L.replaceChildren(...batch.rows.map((r, i) => { const b = el('button', 'brow'); b.type = 'button'; b.onclick = () => openRow(i); fillRowItem(b, r, i); return b; }));
+}
+const updateRowItem = i => { const b = $('bList').children[i]; if (b && batch.rows[i]) fillRowItem(b, batch.rows[i], i); };
+
+function openRow(i){   // show a batch card in the Card holder tab
+  const r = batch.rows[i]; if (!r) return;
+  batch.cur = -1;
+  FIELDS.forEach(k => { $(k).value = r[k]; });
+  $('pZoom').value = r.frame.zoom; $('pX').value = r.frame.x; $('pY').value = r.frame.y;
+  $('photo').value = ''; $('qrFile').value = ''; if (r.qr) art.qr = r.qr; else delete art.qr;
+  batch.cur = i;
+  const f = rowFile(r);
+  if (f) pic.ready = loadPhoto(f, true);
+  else { Object.assign(pic, {src: null, person: null, face: null, ready: Promise.resolve()}); photoMsg('No photo matched this card. Choose one above, or add it in the Batch tab.'); }
+  [...$('bList').children].forEach((b, j) => b.classList.toggle('on', j === i));
+  showBar(); tab('holder'); msg(''); draw();
+}
+function syncRow(){   // edits made while a batch card is open are kept in the batch
+  const r = batch.rows[batch.cur]; if (!r) return;
+  const f = formRow(), fr = frame(), changed = FIELDS.some(k => f[k] !== r[k]);
+  if (changed){ Object.assign(r, f); r.notes = []; }
+  if (changed || fr.zoom !== r.frame.zoom || fr.x !== r.frame.x || fr.y !== r.frame.y){ r.frame = fr; updateRowItem(batch.cur); }
+}
+function showBar(){
+  const i = batch.cur, n = batch.rows.length;
+  $('bBar').hidden = i < 0; if (i < 0) return;
+  $('bBarTxt').textContent = `Batch card ${i + 1} of ${n}: changes here are kept in the batch.`;
+  $('bPrev').disabled = i === 0; $('bNext').disabled = i === n - 1;
+}
+function leaveRow(){ batch.cur = -1; showBar(); [...$('bList').children].forEach(b => b.classList.remove('on')); }
+$('bPrev').onclick = () => openRow(batch.cur - 1);
+$('bNext').onclick = () => openRow(batch.cur + 1);
+$('bBack').onclick = () => tab('batch');
+
+$('xTemplate').onclick = () => exportSheet([]);
+$('xSave').onclick = () => exportSheet(batch.rows);
+$('xFile').onchange = () => { const f = $('xFile').files[0]; $('xFile').value = ''; if (f) importSheet(f); };
+$('bPhotos').onchange = () => {
+  for (const f of $('bPhotos').files){ const k = fileKey(f.name); [k, noExt(k)].forEach(x => { if (x) batch.photos.set(x, f); }); }
+  const n = new Set(batch.photos.values()).size;
+  $('bPhotoCount').textContent = n ? `${n} photo${n === 1 ? '' : 's'} in total` : '';
+  renderList();
+};
+
+function zipper(){   // plain (stored) ZIP; the PNGs are already compressed
+  const parts = [], dir = [], enc = new TextEncoder(), t = new Date();
+  const tm = t.getHours() << 11 | t.getMinutes() << 5 | t.getSeconds() >> 1, dt = (t.getFullYear() - 1980) << 9 | (t.getMonth() + 1) << 5 | t.getDate();
+  let off = 0, count = 0;
+  const head = (central, name, crc, size) => {   // local (30 bytes) or central directory (46 bytes) header
+    const v = new DataView(new ArrayBuffer(central ? 46 : 30)), o = central ? 2 : 0;
+    v.setUint32(0, central ? 0x02014b50 : 0x04034b50, true); if (central) v.setUint16(4, 20, true);
+    v.setUint16(4 + o, 20, true); v.setUint16(6 + o, 0x0800, true); v.setUint16(10 + o, tm, true); v.setUint16(12 + o, dt, true);
+    v.setUint32(14 + o, crc, true); v.setUint32(18 + o, size, true); v.setUint32(22 + o, size, true); v.setUint16(26 + o, name.length, true);
+    if (central) v.setUint32(42, off, true);
+    return v;
+  };
+  return {
+    async add(fileName, blob){
+      const name = enc.encode(fileName), crc = crc32(new Uint8Array(await blob.arrayBuffer()));
+      parts.push(head(false, name, crc, blob.size), name, blob);
+      dir.push(head(true, name, crc, blob.size), name);
+      off += 30 + name.length + blob.size; count++;
+    },
+    blob(){
+      const size = dir.reduce((a, p) => a + p.byteLength, 0), e = new DataView(new ArrayBuffer(22));
+      e.setUint32(0, 0x06054b50, true); e.setUint16(8, count, true); e.setUint16(10, count, true); e.setUint32(12, size, true); e.setUint32(16, off, true);
+      return new Blob([...parts, ...dir, e], {type: 'application/zip'});
+    }
+  };
+}
+function setBusy(on){
+  batch.busy = on; batch.stop = false;
+  $('bGo').textContent = on ? 'Stop' : 'Download all cards (ZIP)';
+  document.querySelectorAll('#xTemplate, #xFile, #bPhotos, #xSave, #go, #next, #bList button, #bBar button').forEach(e => { e.disabled = on; });
+  if (!on) showBar();
+}
+$('bGo').onclick = async () => {
+  if (batch.busy){ batch.stop = true; $('bGo').textContent = 'Stopping…'; return; }
+  const rows = batch.rows;
+  if (!rows.length) return alert('Import the filled Excel template first (step 2).');
+  if (!art.logo || !art.emblem) return alert('Choose the organisation logo and the watermark emblem first.');
+  const bad = rows.map((r, i) => [i + 1, missingFields(cardData(r), !!rowFile(r))]).filter(b => b[1].length);
+  const warn = [bad.length ? `${bad.length} of ${rows.length} cards have something empty (card ${bad[0][0]}: ${bad[0][1].join(', ')}${bad.length > 1 ? '; …' : ''}).` : '',
+                art.sig ? '' : 'The HR signature has not been chosen.'].filter(Boolean);
+  if (warn.length && !confirm(warn.join('\n') + '\nDownload anyway?')) return;
+  setBusy(true);
+  const dpi = +$('dpi').value, S = dpi / 25.4, bg = photoBg(), zip = zipper(), used = new Set(), failed = [], ai = await getAI();
+  let done = 0;
+  try {
+    for (const [i, r] of rows.entries()){
+      if (batch.stop) break;
+      const d = {...cardData(r), photo: {src: null, person: null, face: null}, frame: r.frame, bg, qrImg: r.qr}, f = rowFile(r);
+      msg(`Drawing card ${i + 1} of ${rows.length}${d.name ? ': ' + d.name : ''}…`);
+      if (f){ try { d.photo.src = await readPhoto(f); Object.assign(d.photo, await analysePhoto(d.photo.src)); } catch (e) { failed.push(i + 1); } }
+      paint($('pvFront'), drawFront(d, PREVIEW_S)); paint($('pvBack'), drawBack(d, PREVIEW_S));
+      let base = baseName(d); for (let k = 2; used.has(base.toLowerCase()); k++) base = baseName(d) + '_' + k;
+      used.add(base.toLowerCase());
+      await zip.add(base + '_Front.png', await pngWithDpi(drawFront(d, S), dpi));
+      await zip.add(base + '_Back.png', await pngWithDpi(drawBack(d, S), dpi));
+      done++;
+    }
+    const now = new Date(), stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    if (done) save(zip.blob(), `ID_Cards_${stamp}.zip`);
+    msg((batch.stop ? 'Stopped. ' : '') + (done ? `Saved ${done} card${done === 1 ? '' : 's'} (front + back, ${dpi} dpi) in ID_Cards_${stamp}.zip.` : 'No cards were saved.')
+      + (failed.length ? ` The photo could not be read for card ${failed.join(', ')}.` : '')
+      + (!ai && rows.some(rowFile) ? ' Photos are centred and keep their own background. ' + (OPENED_AS_FILE ? 'Open the app with "Start ID Card Maker" for face framing and background replacement.' : '') : ''));
+  } catch (e) { console.error(e); msg('Something went wrong while drawing the cards: ' + e.message); }
+  finally { setBusy(false); draw(); }
+};
+
+renderList();
+getAI();   // start loading the photo tools in the background
+draw();
+</script>
+</body>
+</html>
