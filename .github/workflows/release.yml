@@ -1,0 +1,64 @@
+name: Release
+
+# Every change to the app on main publishes a new release with the full offline app as a ZIP.
+# Can also be started by hand: Actions → Release → Run workflow.
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', 'scripts/**', 'VERSION', '.github/workflows/release.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download any missing offline dependencies
+        run: bash scripts/fetch-deps.sh
+
+      - name: Keep the downloaded dependencies in the repository
+        run: |
+          if [ -n "$(git status --porcelain app)" ]; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add app
+            git commit -m 'Add offline dependencies'
+            git push
+          fi
+
+      - name: Check everything is there
+        run: bash scripts/fetch-deps.sh --check
+
+      - name: Pack the ZIP
+        run: |
+          VERSION="$(tr -d ' \r\n' < VERSION).${{ github.run_number }}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          mkdir -p dist
+          cp -r app dist/MakeID
+          chmod +x dist/MakeID/start.sh
+          (cd dist && zip -qr "MakeID-v$VERSION.zip" MakeID)
+          cp "dist/MakeID-v$VERSION.zip" dist/MakeID.zip
+          ls -lh dist/*.zip
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<EOF
+          The complete ID Card Maker, ready to use offline.
+
+          1. Download **MakeID.zip** below and extract it.
+          2. Windows: double-click **Start ID Card Maker.bat**. macOS / Linux: run \`./start.sh\`.
+
+          Built from commit $(git rev-parse --short HEAD).
+          EOF
+          gh release create "v$VERSION" "dist/MakeID-v$VERSION.zip" dist/MakeID.zip \
+            --title "MakeID v$VERSION" --notes-file notes.md --target "$(git rev-parse HEAD)" --latest
